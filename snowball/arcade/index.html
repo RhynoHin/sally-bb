@@ -14,7 +14,25 @@
 <style id="welcomeStyle">
 *{box-sizing:border-box}body{margin:0;text-align:center;background:#0b071b radial-gradient(ellipse at 50% 37%,#371345 0,transparent 68%);color:#fff3ec;min-height:100vh;min-height:100dvh;display:grid;place-items:center;font-family:system-ui,"PingFang HK",sans-serif}
 main{max-width:360px;width:88%;padding:2em 1em}
-svg{width:76px;filter:drop-shadow(0 0 17px #ef347999)}
+#mallet{display:block;margin:auto;overflow:visible;width:136px;max-width:44vw}
+#mallet .swing{transform-origin:43px 124px;filter:drop-shadow(0 0 13px #fe1a6970);animation:tap 1s infinite}
+#mallet .sparks{opacity:0;transform-origin:137px 132px;animation:pop 1s infinite}
+@keyframes tap{
+ 0%,100%{transform:translate(-3px,0) rotate(0);animation-timing-function:ease-out}
+ 29%{transform:translate(3px,-10px) rotate(-27deg);animation-timing-function:cubic-bezier(.59,.02,.85,.45)}
+ 48%{transform:translate(-11px,1px) rotate(25deg);animation-timing-function:cubic-bezier(.1,.65,.25,1)}
+ 63%{transform:translate(-4px,-4px) rotate(-7deg);animation-timing-function:ease-in-out}
+ 77%{transform:translate(-5px,0) rotate(4deg);animation-timing-function:ease-in-out}
+}
+@keyframes pop{
+ 0%,46%{opacity:0;transform:scale(.28)}
+ 49%{opacity:1;transform:scale(.72)}
+ 55%{opacity:1;transform:scale(1)}
+ 69%,100%{opacity:0;transform:scale(1.32)}
+}
+#welcome:has(.track[hidden]) #mallet g{animation:none}
+@media(prefers-reduced-motion:reduce){#mallet .swing,#mallet .sparks{animation:none}}
+
 h1{font-size:23px;letter-spacing:.08em;margin:22px 0 13px}
 p{font-size:16px;color:#e5c7e4;line-height:1.67;margin:auto;max-width:18em}
 .track{margin:24px auto;width:178px;height:8px;border-radius:8px;background:#542958;overflow:hidden}
@@ -24,8 +42,58 @@ button{background:#ffcc65;font:700 17px/1.3 inherit;font-weight:bold;padding:12p
 </head>
 <body>
 <main id="welcome" role="status" aria-live="polite">
-<svg viewBox="0 0 13 11" aria-hidden="true"><path fill="#ff3c78" d="M2 0h3v1h1v1h1V1h1V0h3v1h1v1h1v3h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1z"/><path fill="#ffd1d8" d="M2 2h2v1H3v1H2z"/></svg>
-<h1 id="title">開緊禮物…</h1>
+<svg id="mallet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 144 136">
+ <defs>
+  <linearGradient id="pink" x2="0" y2="1">
+   <stop stop-color="#ffb6db"/><stop offset=".12" stop-color="#ff609d"/><stop offset=".29" stop-color="#ff3e8d"/><stop offset=".57" stop-color="#ff156b"/><stop offset=".85" stop-color="#ba0951"/><stop offset="1" stop-color="#ff5699"/>
+  </linearGradient>
+  <linearGradient id="grip">
+   <stop stop-color="#c50852"/><stop offset=".24" stop-color="#ff579b"/><stop offset=".42" stop-color="#ff91c2"/><stop offset=".62" stop-color="#ff388a"/><stop offset="1" stop-color="#c00653"/>
+  </linearGradient>
+  <linearGradient id="ice" x2="0" y2="1">
+   <stop stop-color="#e1ffff"/><stop offset=".28" stop-color="#43fff3"/><stop offset=".6" stop-color="#03d8d6"/><stop offset=".92" stop-color="#008aa5"/><stop offset="1" stop-color="#9cfff1"/>
+  </linearGradient>
+  <linearGradient id="cream" x2="0" y2="1">
+   <stop stop-color="#ffe3b8"/><stop offset=".14" stop-color="#fffffa"/><stop offset=".56" stop-color="#fff4d6"/><stop offset=".93" stop-color="#eca982"/><stop offset="1" stop-color="#ffe2b2"/>
+  </linearGradient>
+  <linearGradient id="gold" x2="0" y2="1">
+   <stop stop-color="#fff595"/><stop offset=".45" stop-color="#ffda25"/><stop offset="1" stop-color="#ff8f08"/>
+  </linearGradient>
+  <g id="rim">
+   <rect x="19" y="-26" width="12" height="52" rx="6" fill="url(#ice)"/>
+   <g fill="url(#pink)" stroke="#b00d55" stroke-width=".65">
+    <rect x="26" y="-28" width="14" height="56" rx="7"/>
+    <rect x="34" y="-29" width="15" height="58" rx="7.5"/>
+    <rect x="43" y="-30" width="16" height="60" rx="8"/>
+   </g>
+   <path d="M30-21q1-4 4-3M39-22q1-4 4-3M48-23q2-4 5-3" fill="none" stroke="#fff0fb" stroke-linecap="round" stroke-width="2.6"/>
+   <path d="M47 21q2 6 7 4" fill="none" stroke="#ff75a6" stroke-linecap="round" stroke-width="1.5"/>
+  </g>
+  <path id="initialS" d="M11.7-12.5C8.3-15 5-16-0.3-16-8.3-16-12.5-12.1-12.5-6.5-12.5-1.1-9.2 1.4-2.2 3.3L1.5 4.2Q5 5 5 7.2Q5 10-0.1 10Q-5 10-9.8 6.2L-13.8 11.9Q-8.4 16.6-.3 16.6C8.4 16.6 13 12.4 13 6.5 13 1.1 9.5-1.6 2.4-3.6L-1.7-4.7Q-5-5.6-5-7.4Q-5-10-.3-10Q4-10 7.9-7Z"/>
+ </defs>
+ <g class="swing">
+ <g transform="translate(83 54) rotate(29)">
+  <rect x="-9.3" y="17" width="18.6" height="68" rx="9" fill="url(#grip)"/>
+  <rect x="-10.5" y="67" width="21" height="5" rx="2.5" fill="url(#cream)"/>
+  <rect x="-10.5" y="72" width="21" height="5" rx="2.5" fill="url(#ice)"/>
+  <path d="M-16 18H16L11 34Q0 39-11 34Z" fill="url(#ice)"/>
+  <rect x="-29" y="-25" width="58" height="50" rx="10" fill="url(#cream)"/>
+  <use href="#rim"/><use href="#rim" transform="scale(-1 1)"/>
+  <ellipse cx="55" cy="0" rx="7.4" ry="24.5" fill="#b70d58"/>
+  <ellipse cx="56" cy="-.9" rx="6.6" ry="23" fill="url(#pink)"/>
+  <g transform="rotate(-15)">
+   <use href="#initialS" transform="translate(0 1.1)" fill="#a6410a" stroke="#a6410a" stroke-width="3" stroke-linejoin="round"/>
+   <use href="#initialS" fill="url(#gold)" stroke="#bc5205" stroke-width="1.6" stroke-linejoin="round"/>
+   <path d="M-8-12q3.5-3.3 10.3-2.3" stroke="#ffffd1" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+  </g>
+ </g>
+ </g>
+ <g class="sparks" stroke-width="3.7" stroke-linecap="round" fill="none">
+  <path d="M149 118l8-10m-1 18 13-3m-23 14 7 7" stroke="#ffda5a"/>
+  <path d="M125 142l-5 6m44-12 6 2" stroke="#ff80b6" stroke-width="3"/>
+ </g>
+</svg>
+<h1 id="title">準備緊錘仔…</h1>
 <p id="message"></p><div class="track"><div id="fill"></div></div>
 <button hidden>再試一次</button>
 <noscript>請用支援 JavaScript 嘅瀏覽器打開。</noscript>
