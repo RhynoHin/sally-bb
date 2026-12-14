@@ -22,7 +22,7 @@
     async function load(){
       while(next<count){
         const i=next++;
-        const r=await fetch('./5f7eae96afb7-'+i+'.bin',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+        const r=await fetch('./8fe13a400e3b-'+i+'.bin',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
         if(!r.ok)throw Error('Unavailable');
         chunks[i]=await r.arrayBuffer();
         box.querySelector('#fill').style.width=(7+83*(++done/count))+'%';
