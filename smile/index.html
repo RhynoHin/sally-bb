@@ -1895,6 +1895,13 @@ function titleLogo(x,y,k){
  path('M-163 5L-178 -2M-160 -4L-169 -19M-167 15L-182 15',null,K,4.5);
  });
 }
+function dedication(y,centered=false){
+ const label='EXCLUSIVELY FOR SALLY BB', limit=284;
+ c.font='900 13px '+en;
+ const x=centered?201-(min(limit,c.measureText(label).width)+25)/2:21;
+ heart(x+8,y-1,8,P,centered?0:-.15,K,centered?0:1.8);
+ latin(label,x+25,y,13,centered?W:K,'left',limit)
+}
 function title(){
  background(O,K);
  const ground=H-148,art=min(399,ground*.68),top=ground-art+5,logoH=top+35;
@@ -1910,8 +1917,7 @@ function title(){
  heart(93,top+art*.30,13+1.2*sin(time*4),P,-.31);heart(68,top+art*.228,6.5,P,.26);
  diamond(377,top+art*.5,11,W,.18);diamond(352,top+art*.554,6,W,.24);
  titleLogo(198,min(logoH*.52+25,192),min(1.06,(logoH-18)/218));
- heart(29,28,8,P,-.15,K,1.8);
- latin('EXCLUSIVELY FOR SALLY',46,29,13,K,'left',246);
+ dedication(29);
  roundButton('audio',370,34,prefs.sound?'sound':'mute',()=>{back=mode;go('audio')});
  let y=H-100;
  let label=total()===0?'開始遊戲':prefs.best[LAST]?'再玩一次':'繼續遊戲';
@@ -2361,7 +2367,7 @@ function ending(){
  text('Sally 攬實佢：「聽日你請食雪糕！」',201,top+71,17,W,650);
  text('Snoopy 側側頭，指住眼前架雪糕車。',201,top+104,17,W,650);
  bold('「傻仔，聽日先食，咪可以再見你囉！」',201,top+144,19,Y,368);
- heart(82,top+186,8,P);latin('EXCLUSIVELY FOR SALLY',211,top+187,13,W);
+ dedication(top+187,true);
  pill('replay','再玩一次',201,H-90,248,()=>intro(0),'again',Y);
  link('title','返回主畫面',201,H-30,()=>go('title'),'home',W)
 }
