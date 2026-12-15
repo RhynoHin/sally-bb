@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - snowball/**
+      - smile/**
       - .github/workflows/deploy.yml
 permissions:
   contents: read
