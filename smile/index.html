@@ -499,14 +499,16 @@ canvas{display:block;touch-action:none;cursor:pointer;outline:none}
     }
     c.restore()
   };
-  window.drawDog = function drawDog(c,x,y,h,pose='idle',phase=0,dir=1,classic=false,whiskers=false) {
+  // A performance can drive individual joints and draw props in head coordinates.
+  window.drawDog = function drawDog(c,x,y,h,pose='idle',phase=0,dir=1,classic=false,whiskers=false,act=null) {
     classic=classic||pose==='plain';
     const run = pose==='run', fly = pose==='jump', cheer = pose==='cheer', sit = pose==='sit';
     const t = phase, stride = cos(t), swing = sin(t), lift = cos(t*2);
     const home = 895, line = min(24, 14+450/h);
-    const bounce = run ? -8-13*lift : fly ? -4*swing : cheer ? -14-14*swing : sit ? 49+3*swing : 4*swing;
-    const torso = run ? -0.185 : fly ? 0.10 : cheer ? 0.11*swing : sit ? 0.04 : 0.024*swing;
-    const tilt = run ? .065 + .042*lift : fly ? .115 + .03*swing : cheer ? .12 + .075*swing : sit ? .135+.04*swing : .025+.055*cos(t-.6);
+    const sway = act?.hipX ?? 0;
+    const bounce = act?.hipY ?? (run ? -8-13*lift : fly ? -4*swing : cheer ? -14-14*swing : sit ? 49+3*swing : 4*swing);
+    const torso = act?.lean ?? (run ? -0.185 : fly ? 0.10 : cheer ? 0.11*swing : sit ? 0.04 : 0.024*swing);
+    const tilt = act?.head ?? (run ? .065 + .042*lift : fly ? .115 + .03*swing : cheer ? .12 + .075*swing : sit ? .135+.04*swing : .025+.055*cos(t-.6));
     function d(s,fill=white,w=line) {
       let p = paths.get(s);
       if(!p) paths.set(s,p=new Path2D(s));
@@ -523,9 +525,13 @@ canvas{display:block;touch-action:none;cursor:pointer;outline:none}
     function leg(front) {
       const sign = front ? 1 : -1;
       const u = stride*sign, v = swing*sign;
-      const hipX = front ? 477 : 420, hipY = 716 + bounce;
+      const hipX = (front ? 477 : 420)+sway, hipY = 716 + bounce;
       let ax = front ? 475 : 415, ay = front ? home-74-line*.5 : 806, rotation=0;
-      if(run) {
+      if(act?.feet) {
+        const foot=act.feet[front?1:0];
+        ax=foot.x; rotation=foot.angle;
+        ay=foot.y ?? home - .5*line - floorOffset(rotation);
+      } else if(run) {
         ax = hipX - 151*u + 18*v;
         rotation = .27*max(0,u)-1.04*max(0,-u)-.26*max(0,-v);
         // Keep the rolling sole on the road during stance, with both paws aloft at full extension.
@@ -543,7 +549,7 @@ canvas{display:block;touch-action:none;cursor:pointer;outline:none}
         ay += sign===1 ? 0 : -6;
       }
       // Paint both ends of the leg as one silhouette, then merge their interior.
-      const kneeX = (hipX+ax)/2 - (run? 52*max(0,-v) : sit? 47:fly? 22:6);
+      const kneeX = (hipX+ax)/2 - (act?.knee ?? (run? 52*max(0,-v) : sit? 47:fly? 22:6));
       const kneeY = (hipY+ay)/2 - (run? 25*max(0,-v) : 0);
       const legCurve = new Path2D();
       legCurve.moveTo(hipX,hipY);
@@ -569,8 +575,8 @@ canvas{display:block;touch-action:none;cursor:pointer;outline:none}
         d('M267 626C240 617 226 584 239 552C245 537 259 539 265 552C267 516 293 513 297 546C310 517 332 529 326 577C326 605 314 621 301 627');
         d('M265 551L267 566M297 546L297 561',null,line*.76);c.restore();return;
       }
-      const angle = run ? (front?-1:1)*stride*1.24 + .08 : fly ? (front?-1.22:1.38) :
-        cheer ? (front?-1.94+.35*cos(t*2):1.94-.35*cos(t*2)) : sit ? .43 : -.03+.04*swing;
+      const angle = act?.arms?.[front?1:0] ?? (run ? (front?-1:1)*stride*1.24 + .08 : fly ? (front?-1.22:1.38) :
+        cheer ? (front?-1.94+.35*cos(t*2):1.94-.35*cos(t*2)) : sit ? .43 : -.03+.04*swing);
       c.save();
       if(!front) c.translate(-73,-10);
       pivot(470,609,angle);
@@ -579,10 +585,10 @@ canvas{display:block;touch-action:none;cursor:pointer;outline:none}
       c.restore();
     }
     leg(false); leg(true);
-    c.save(); c.translate(0,bounce); pivot(450,724,torso);
+    c.save(); c.translate(sway,bounce); pivot(450,724,torso);
     arm(false);
     c.save();
-    pivot(505,727,(run ? -.48+.24*sin(2*t-.4) : fly ? -.86+.22*swing : cheer ? -.47+.43*cos(t*3) : -.19+.32*sin(t*2)));
+    pivot(505,727,act?.tail ?? (run ? -.48+.24*sin(2*t-.4) : fly ? -.86+.22*swing : cheer ? -.47+.43*cos(t*3) : -.19+.32*sin(t*2)));
     d('M485 723 C534 705 569 731 612 749 Q638 759 680 758 C604 815 539 784 492 742 Z');
     c.restore();
     d('M420 471 C422 531 386 546 364 595 C334 657 338 720 375 747 C400 765 463 777 502 748 C555 707 516 626 497 590 C481 561 471 520 479 469 Z');
@@ -602,22 +608,32 @@ canvas{display:block;touch-action:none;cursor:pointer;outline:none}
     d('M133 265 C104 261 57 297 68 331 C76 367 111 367 144 340 C134 320 131 296 133 265 Z',ink,line*.6);
     d('M117 274 C97 277 68 299 75 324 Q80 347 96 347 C79 321 103 301 124 306 Z',white,0);
     // Eyes and mouth.
-    if (cheer||fly || (pose!=='plain'&&!run && cos(t-.2)>.997)) {
+    if(act?.dizzy){
+      d('M408 192 C383 166 368 235 411 228 C449 222 434 154 390 165 Q362 169 360 206',null,12);
+    } else if (act?.squint||cheer||fly || (pose!=='plain'&&!run && cos(t-.2)>.997)) {
       d('M374 218 Q390 171 428 202',null,line*1.16);
-    } else {
+    } else if (!act?.covered) {
       oval(404,199,12.5,32,ink,-.13);
     }
-    if (cheer || fly || run) {
+    if (act?.grin || cheer || fly || run) {
       d('M293 406 C361 424 427 384 466 328 C464 391 433 436 372 422 Z',ink,line*.62);
-      d('M382 417 Q399 383 437 387 Q417 420 382 417 Z',pink,0);
+      if(!act?.tongue)d('M382 417 Q399 383 437 387 Q417 420 382 417 Z',pink,0);
     } else {
       d('M278 405 C362 425 432 398 468 320',null,line*.69);
     }
     d('M462 309 Q471 316 471 326',null,line*.76);
+    if(act?.tongue>0) {
+      c.save();c.translate(371,409);c.rotate(act.tongueAngle||0);
+      c.scale(.92,act.tongue);
+      d('M-47 -6 Q-38 44 -45 76 C-58 159 59 163 54 78 Q50 18 37 -16 Q0 -2 -47 -6Z',pink,12);
+      d('M-5 0Q4 29 -1 62',null,8);
+      oval(-22,93,7,14,'#ff9aa9',-.36);c.restore()
+    }
     if(whiskers&&!classic)window.drawWhiskers(c,257,322,145,-.045,t*.42,true);
+    act?.prop?.();
     // The ear streams backward with each stride.
     c.save();
-    pivot(649,167,run ? -.53-.24*sin(t*2-.5) : fly ? -.95+.21*swing : cheer ? -.25+.22*cos(t-.8) : .025*sin(t-.2));
+    pivot(649,167,act?.ear ?? (run ? -.53-.24*sin(t*2-.5) : fly ? -.95+.21*swing : cheer ? -.25+.22*cos(t-.8) : .025*sin(t-.2)));
     d('M580 190 C541 242 529 319 549 390 C560 431 613 431 658 398 C719 355 741 251 704 157', white, line*.94);
     d('M648 154 C607 207 561 234 569 337 C572 384 580 411 635 383 C700 345 704 234 680 187 L667 166 Q651 184 632 197 Z',ink,line*.35);
     d('M605 280 Q606 246 631 221 Q620 249 605 280 M650 255 L668 199 Q663 241 650 255',white,0);
@@ -4016,13 +4032,332 @@ const duetStage=(()=>{
  return {init,update,press,draw,card,describe}
 })();
 
+// Upper panel props follow the dog's head, even while his body is bouncing.
+function duelFollies(kind,t,release,stretch,dog,ground,mark){
+ const ramp=(from,to)=>clamp((t-from)/(to-from),0,1);
+ if(kind===3){
+   const pop=.49, elapsed=max(0,t-pop), burst=ramp(pop,pop+.31);
+   const chew=sin(37*t), wobble=sin(18*t), shake=sin(24*elapsed)*Math.exp(-2*elapsed);
+   const gum='#ff87c5', glaze='#ff4f9c';
+   dog(-19+4*wobble,157+3*chew+7*shake,239,{
+     head:.025+.05*wobble-.21*shake-.14*release,ear:-.18-.27*wobble-.55*shake,
+     squint:t<pop&&t>.32,dizzy:t>=pop,grin:true,
+     arms:[1.12+.71*wobble,-1.2+.63*chew],lean:.027*chew,
+     prop(){
+       if(t<pop){
+         // Chew twice, then inflate a bubble anchored at the lip.
+         const u=ramp(.075,pop),r=32+7*chew+178*u*(2-u);
+         transform(333-r*.91,400-r*.23,.035*wobble,r/100,()=>{
+           c.scale(1+.026*chew,1-.026*chew);
+           dot(0,0,100,gum,K,5+230/r);
+           path('M-92 16Q-68 73 5 70Q58 69 93 14C84 108 -64 133 -92 16Z',glaze);
+           path('M-68 -39Q-51 -70 -18 -74',null,W,12);
+           dot(-76,-18,6,W);oval(55,45,13,8,'#ffd5e5')
+         });
+         return
+       }
+       // The bubble bursts back across his cheeks, leaving sticky strings.
+       transform(293,336,0,.78+.22*ramp(pop,pop+.07)+.085*shake,()=>{
+         path('M-151 -10Q-189 -72 -142 -63Q-117 -53 -102 -38Q-97 -93 -56 -76Q-14 -65 15 -52Q53 -38 108 -70Q122 -82 141 -78Q211 -137 202 -69Q240 -60 209 -15Q228 35 166 22Q153 60 88 51Q39 117 5 66Q-33 114 -65 58Q-159 87 -151 -10Z',gum,K,11);
+         path('M-105 -11Q-51 -40 -12 -20 M120 -33L155 -47',null,W,14);
+         for(const [x,y,len] of [[-116,25,65],[-20,51,114],[120,15,83]]){
+           transform(x,y,.095*sin(elapsed*15+x),1,()=>{
+             c.scale(1,(len+23*sin(13*elapsed+x)+29*stretch)*(.28+.72*burst)/100);
+             path('M-20 0Q-8 33 -19 67C-36 127 41 121 20 68Q11 39 21 0',gum,K,10);
+             oval(7,75,6,12,W)
+           })
+         }
+       })
+     }
+   });
+   if(t>=pop&&burst<1){
+     for(let i=0;i<9;i++){
+       const a=i*tau/9,dist=33+burst*(45+14*(i%2));
+       transform(28+dist*cos(a),10+dist*sin(a)+14*burst*burst,a,1-burst*.83,()=>{
+         path('M-13 0Q5 -13 10 -3C17 8 4 11 -13 0Z',gum,K,2.6)
+       })
+     }
+   }
+   if(t>=pop)mark(-89,-65,-.85,.86+.09*wobble);
+   return
+ }
+ if(kind!==4)return;
+
+ // Alternating tosses land in a stack. The cone follows upside down.
+ const wobble=sin(t*12), size=193;
+ const bounce=at=>t<at?0:sin((t-at)*28)*Math.exp(-8*(t-at));
+ const bop=bounce(.29)+bounce(.47)+bounce(.64);
+ dog(1+8*wobble,172+6*bop+2*stretch,size,{
+   head:.088*sin(12*t-.4)+.055*bop+.095*release,
+   arms:[1.61+.64*cos(16*t),-1.61+.63*cos(16*t)],
+   lean:.025*wobble,ear:-.3+.25*wobble-.3*bop,grin:true,
+   squint:bop>.38,tongue:.63*ramp(.47,.65),tongueAngle:.31*wobble,
+   prop(){
+     transform(506,27,0,895/size,()=>{
+       c.scale(-1,1);
+       for(let i=0;i<2;i++){
+         const at=.29+.18*i,u=ramp(i*.12,at),s=i?-1:1;
+         const x=s*(89*(1-u)+4)+i*4*wobble;
+         const y=60*(1-u)-(6+19*i)*u-(65-6*i)*4*u*(1-u);
+         transform(x,y,s*(1-u)*3+.05*wobble,1,()=>{
+           c.scale(1,1-.2*bounce(at));scoop(0,0,i?0:2,i?.69:.83)
+         })
+       }
+       const toss=ramp(.22,.64),tilt=.29+.13*sin(12*t-.91)+.12*bop;
+       transform(92*(1-toss)-3,59*(1-toss)-34*toss-42*4*toss*(1-toss),PI*toss+tilt,.43,()=>cone(0,0));
+       const drop=ramp(.4,.72);
+       transform(-49*(1-drop)-21,-114+80*drop*drop-7*bounce(.72),.28*wobble,1,()=>{
+         path('M0 -3Q1 -15 10 -15',null,K,2.6);
+         dot(0,0,8,P,K,2.3);dot(-3,-2,2.2,W)
+       })
+     })
+   }
+ });
+ if(t>.48){
+   mark(62,-41,.76,.87+.09*wobble);
+   diamond(-85,2+9*wobble,9,W,.14)
+ }
+}
+
+// Both stunts use the portrait's 895-unit skeleton, mirrored to face right.
+function duelCircus(kind,t,release,stretch,dog,ground,mark){
+ if(kind===5){
+   // Grand battement. Switch supporting toes at the top of each little hop.
+   const beat=t*8.7+.52, swing=sin(beat), lift=cos(beat)**4;
+   const kick=max(0,swing), back=max(0,-swing), flourish=.5+.5*sin(beat*2-.9);
+   const x=8+9*swing, y=96-(16+5*stretch)*lift, size=158;
+   const hipX=31*swing, hipY=-35+13*flourish;
+   const lean=.16*swing-.09*release;
+   ground(2,49-12*lift);
+   dog(x,y,size,{
+     hipX,hipY,lean,head:.29+.11*cos(beat-.4)+.21*release,
+     squint:true,grin:true,ear:-.49+.29*sin(beat-1.35),
+     arms:[1.45+.91*back+.21*lift,-1.5-1.01*kick-.2*lift],
+     tail:-.74+.45*sin(beat*2-.47),knee:11+23*lift,
+     feet:[
+       {x:385-248*kick,y:703-47*kick,angle:-.95+1.5*kick},
+       {x:530+179*back,y:703-100*back,angle:-.95-1.54*back}
+     ],
+     prop(){
+       // Petite gold tiara, with a jewel that catches the light on the beat.
+       transform(515,29,-.09,1,()=>{
+         path('M-73 12L-87 -49L-35 -23L-4 -83L34 -24L83 -56L70 12Q0 -5 -73 12Z',Y,K,12);
+         dot(-4,-78,16,P,K,8);
+         diamond(-4,-23,14,W);
+       })
+     }
+   });
+   // Tutu is attached to the waist, including the hip shift and torso pivot.
+   transform(x,y,0,size/895,()=>{
+     c.scale(-1,1);
+     c.translate(50+hipX,-171+hipY);
+     c.rotate(lean);
+     c.translate(-15,-73);
+     c.rotate(.12*cos(beat-.66));
+     c.scale(1+.12*flourish,1-.19*lift);
+     path('M-82 -3Q-162 27 -261 44Q-250 100 -179 87Q-146 123 -99 100Q-56 139 0 108Q56 139 99 100Q146 123 179 87Q250 100 261 44Q162 27 82 -3Z',P,K,14);
+     path('M-83 -4Q-161 16 -266 23Q-244 80 -177 64Q-140 97 -94 78Q-44 105 0 83Q44 105 94 78Q140 97 177 64Q244 80 266 23Q161 16 83 -4Z','#ff9dc3',K,12);
+     path('M-50 8L-183 61Q-106 62 -50 8 M-18 9L-83 72Q-29 68 -18 9 M50 8L183 61Q106 62 50 8 M18 9L83 72Q29 68 18 9',W);
+     rect(-90,-18,180,34,P,15,K,11);
+     star(0,-4,25,Y,-PI/2,K,7)
+   });
+   for(const s of [-1,1]){
+     transform(s*93,-28+15*sin(beat+s),s*.32,1.22,()=>icon('music',0,0,K));
+     diamond(84*s,19+10*cos(beat+s),7+3*s*swing,W,.21*s)
+   }
+   if(release>.15)mark(-71,-58,-.94,.83*release)
+ }else if(kind===6){
+   // Roll without sliding. The weight-bearing paw stays over the ball while
+   // the free leg and windmilling arms counter the sideways displacement.
+   const beat=t*7.35, sway=sin(beat), flutter=sin(t*19.4);
+   const r=30, x=(26+7*stretch)*sway, y=96-r;
+   const reach=.5+.5*sin(beat+.25), panic=.5+.5*cos(2*beat-.42);
+   ground(x,31);
+   transform(x,y,x/r,1,()=>{
+     dot(0,0,r,W);
+     for(let j=0;j<3;j++){
+       c.rotate(tau/3);
+       path('M-5 -3Q-12 -18 0 -30A30 30 0 0 1 26 -15Q13 -20 0 2Z',[P,B,Y][j],K,1.45)
+     }
+     dot(0,0,5,W,K,1.8);
+     dot(0,0,r,null,K,3.1)
+   });
+   transform(x,y,0,1,()=>path('M-22 -6q2 -8 10 -12',null,'#ffffffcb',3.5));
+   const lean=-.33*sin(beat-.5)-.065*flutter-.12*release;
+   dog(x+4,y-r+1,122,{
+     hipX:18*sway,hipY:22+18*panic,lean,head:.22*sin(beat-1.38)+.09*flutter,
+     dizzy:true,grin:true,tongue:.59+.21*panic,tongueAngle:.44*sway,
+     ear:-.44+.36*sin(beat*2-1.6),tail:-.78+.62*flutter,
+     arms:[1.5+.83*flutter+.37*sway,-1.6+.83*cos(t*19.4)+.37*sway],
+     feet:[
+       {x:430,angle:-.04},
+       {x:541+162*reach,y:747-130*reach,angle:-.5-1.33*reach}
+     ],knee:25+28*panic,
+     prop(){
+       dot(93,311,85,'#ff282b',K,16);
+       oval(119,278,24,17,W);
+       dot(77,265,9,W)
+     }
+   });
+   for(const s of [-1,1]){
+     transform(x+s*65,64,-s*.22,.92,()=>{
+       c.scale(s,1);
+       path('M-13 -11Q-2 -4 -14 9 M-5 -16Q11 -5 -6 14',null,K,3.2)
+     })
+   }
+   mark(sway>0?-83:83,-32-11*panic,sway>0?-.89:.89,.7+.2*panic)
+ }
+}
+
+// Extra stage-eight routines. Keep action in the same 232 x 204 comic panel.
+function duelSurprises(kind,t,release,stretch,dog,ground,mark){
+ const ease=(v,a,b)=>{const u=clamp((v-a)/(b-a),0,1);return u*u*(3-2*u)};
+ if(kind===7){
+   // Paddle frantically in a duck float, try to keep the bubbles on top.
+   const a=t*14, bob=7*sin(a*.63), splash=sin(a), travel=sin(t*5);
+   const water='#31bded',foam='#fbfffe';
+   for(let i=0;i<3;i++){
+     const yy=68+16*i;
+     for(let j=0;j<6;j++)oval(-110+44*j,yy+6*sin(a*.5+j),28,12,i%2?W:water);
+   }
+   function bubble(x,y,r){
+     dot(x,y,r,'#acf1ff',K,2);dot(x-r*.32,y-r*.36,r*.31,foam)
+   }
+   for(let j=0;j<9;j++){
+     const u=(t*1.27+j*.314)%1;
+     const x=(j%2?1:-1)*(71+u*35);
+     bubble(x,39-u*122+8*sin(j*2+u*6),2+(1-u)*7)
+   }
+   transform(-5+9*travel,bob,.075*travel,1,()=>{
+     oval(1,58,81,31,K);oval(1,58,77,28,Y);
+     clipped(-115,-116,230,172,0,()=>dog(-7,115+6*abs(splash),184,{
+       head:.11+.18*travel, ear:-.43-.33*travel,arms:[1.48+.75*splash,-1.45+.75*splash],
+       squint:splash<.25,grin:true,tail:-.85,lean:.068*splash,prop(){
+         // Bath foam rides with his head. Raise the middle tuft on a big kick.
+         transform(525,24,.15*travel,4.78,()=>{
+           for(const [x,y,r] of [[-25,3,12],[18,1,14],[0,-4,17],[-12,-12-5*stretch,11]]){
+             dot(x,y,r,foam,K,2.7)
+           }
+           path('M-28 7Q-11 -12 9 -6L19 5Q-4 10 -28 7Z',foam);
+           bubble(5,-13,6);dot(18,1,4,water);dot(-21,5,3.2,water)
+         })
+       }
+     }));
+     path('M-83 47Q-11 69 79 47C93 75 40 86 1 84C-42 86 -80 78 -83 47Z',Y,K,4);
+     path('M-69 58Q-54 64 -37 64',null,W,5);
+     transform(68,44,-.12+.17*cos(a*.61),1,()=>{
+       path('M-19 10Q-15 -3 -22 -12C-40 -41 -3 -61 15 -42Q34 -24 12 -7L18 6',Y,K,4);
+       path('M11 -24Q18 -21 31 -25Q36 -9 12 -14Z',O,K,3);
+       dot(4,-30,3.7,K);oval(-6,-22,6,3,'#ff7c6e')
+     });
+   });
+   for(const side of [-1,1]){
+     const u=(t*2.1+(side>0?.5:0))%1;
+     for(let j=0;j<3;j++){
+       const x=side*(69+33*u+7*j),y=69-(64-13*j)*4*u*(1-u);
+       transform(x,y,side*u,1-.52*u,()=>{oval(0,0,5,10,K);oval(0,0,3,8,water)})
+     }
+   }
+   path('M-102 81Q-88 92 -72 81T-41 81T-10 81T21 81T52 81T83 81T114 81',null,water,6);
+   return
+ }
+ if(kind===8){
+   // A magician disappears into the hat and springs out as his own rabbit.
+   const cycle=t%1.37, beat=sin(12*t);
+   const pop=ease(cycle,.08,.36)*(1-ease(cycle,1.06,1.33));
+   const rebound=cycle>.36?sin((cycle-.36)*24)*Math.exp(-6*(cycle-.36)):0;
+   const magic='#5945b0',rose='#ff8fb8';
+   ground(0,70);
+   transform(0,6+2*beat,.034*beat,1,()=>{
+     oval(0,30,72,15,K);oval(0,28,66,11,magic);
+     clipped(-122,-127,244,159,0,()=>{
+       dog(-1,207-94*pop-9*rebound,166,{
+         head:.08+.14*beat,lean:.036*sin(t*8),squint:rebound>.25||release>.2,
+         arms:[1.74+.44*beat,-1.74+.44*beat],grin:true,
+         prop(){
+           transform(501,36,-.06,5.28,()=>{
+             for(const side of [-1,1]){
+               transform(side*10,0,side*.34+.27*sin(t*14+side*.74)+side*.24*release,1,()=>{
+                 path('M-6 1C-13 -25 -12 -46 1 -47C14 -47 11 -21 6 1Z',W,K,3.2);
+                 oval(0,-23,4.3,17,rose)
+               })
+             }
+             rect(-24,-4,49,10,P,5,K,2)
+           })
+         }
+       })
+     });
+     path('M-54 28H54L43 76Q41 87 0 87T-43 76Z',K,K,3);
+     path('M-52 35Q0 45 52 35L49 53Q0 63 -49 53Z',P);
+     path('M-71 26Q0 39 71 26Q82 34 56 39Q0 49 -56 39Q-81 34 -71 26Z',magic,K,4);
+     star(0,49,12,Y,-PI/2,K,2.5);
+     transform(-78,-15+10*beat,-.44-.4*sin(9*t),1,()=>{
+       rect(-5,-37,10,71,K,3);rect(-3,-34,6,13,W,1);rect(-3,20,6,11,W,1);
+       diamond(0,-42,10+3*abs(beat),Y,.17)
+     })
+   });
+   for(let j=0;j<7;j++){
+     const a=(t*1.48+j*.37)%1,x=(j%2?-1:1)*(67+33*a);
+     star(x,25-110*a,11*(1-a)+2,j%2?W:Y,t*4+j,K,2)
+   }
+   return
+ }
+ // Banana peel. Slide, lose balance, paddle both paws, land, then
+ // bounce back up before trying the very same step again.
+ const cycle=t%1.56, slip=ease(cycle,.11,.50), up=ease(cycle,1.05,1.46);
+ const tip=slip*(1-up), hop=sin(PI*slip), back=sin(PI*up);
+ const kick=sin(t*18), arm=sin(t*23), x=-15+18*tip;
+ const impact=cycle>.5?abs(sin((cycle-.50)*19))*Math.exp(-5*(cycle-.50)):0;
+ const height=153, y=20+20*tip-43*hop-30*back-21*impact;
+ ground(0,86);
+ const peelX=6+81*slip-81*up;
+ transform(peelX,87-30*hop,.3*slip+.47*hop,1,()=>{
+   path('M-6 1Q-14 -5 -17 -24L-10 -25Q-7 -14 1 -12Q10 -1 22 -17Q25 2 6 4Q1 13 -13 12L-5 3Q-19 6 -28 -1Q-18 1 -6 1Z',Y,K,3);
+   line(-17,-26,-10,-27,K,4);line(3,0,12,-4,O,2)
+ });
+ transform(x,y,-1.22*tip-.15*hop+.084*kick*tip,1,()=>{
+   dog(0,height*.5,height,{
+     lean:.08*tip,head:.06-.21*tip+.065*kick,ear:-.1-.72*hop-.28*kick*tip,
+     arms:[.18+tip*(1.67+.61*arm),-.18-tip*(1.7-.6*arm)],
+     feet:[-1,1].map(s=>({x:447+s*(66+65*tip),y:806-tip*(90+s*73*kick),angle:tip*(.53+s*.43*kick)})),
+     dizzy:tip>.88,grin:tip<.68,tail:-.43+.51*arm,
+     tongue:tip>.84?.69:0,tongueAngle:.45+.27*arm
+   })
+ });
+ if(tip>.6){
+   mark(62,-20,.6,1);
+   for(let j=0;j<3;j++){const a=t*5.5+j*tau/3;star(-49+46*cos(a),y-76+13*sin(a),8,Y,a,K,2)}
+ }
+}
+
 // One continuous duel. Each cue has a variable lead-in, a hold, and a release.
 const showdown=(()=>{
  // Keep the cue above the thumb so the countdown is visible during a hold.
  const cuePosition=()=>({x:306,y:126+(H-237)*.684,fingerY:H-191+clamp((755-H)*.16,0,12)});
  const clock=(phase,span)=>{g.phase=phase;g.span=span;g.elapsed=0};
- function ready(){clock('wait',rnd(.83,1.51)+.11*g.score)}
- function init(){g.error='';g.style=floor(rnd(0,3));ready()}
+ function ready(){g.gagStart=null;clock('wait',rnd(.83,1.51)+.11*g.score)}
+ const names=['propeller','disco','headstand','bubblegum','sundae','ballet','circus','duck','magic','banana'];
+ // Plan three different bits, but count each one only when its first cue
+ // is shown. Intro cards, retries after a slip and pauses cost no extra bits.
+ function init(){
+   const all=names.map((_,i)=>i);
+   let pool=Array.isArray(prefs.unseen)?all.filter(i=>prefs.unseen.includes(i)):all;
+   g.tricks=[];g.leftAfter=[];g.shown=0;g.error='';
+   for(let round=0;round<3;round++){
+     if(!pool.length)pool=all;
+     const choices=pool.filter(i=>!g.tricks.includes(i)&&
+       (round>0||pool.length<2||i!==prefs.lastTrick));
+     const id=choices[floor(rnd(0,choices.length))];
+     g.tricks.push(id);pool=pool.filter(i=>i!==id);g.leftAfter.push(pool)
+   }
+   ready()
+ }
+ function beginGag(){
+   if(g.shown===g.score){
+     prefs.unseen=g.leftAfter[g.score];prefs.lastTrick=g.tricks[g.score];g.shown++;save()
+   }
+   g.gagStart=g.t;clock('catch',[1.76,1.48,1.24][g.score]);music.sfx('jump')
+ }
  function slip(why){
   g.error=why;g.miss++;clock('slip',.94);music.sfx('bad')
  }
@@ -4043,14 +4378,16 @@ const showdown=(()=>{
   g.elapsed+=dt;
   if(g.elapsed<g.span)return;
   switch(g.phase){
-   case 'wait':clock('catch',[1.76,1.48,1.24][g.score]);music.sfx('jump');break;
+   case 'wait':beginGag();break;
    case 'catch':slip('差啲笑咗！');break;
    case 'hold':clock('letgo',[1.45,1.22,1.04][g.score]);music.sfx('pop');break;
    case 'letgo':slip('放遲咗！');break;
    default:ready()
   }
  }
- function describe(){return {phase:g.phase,round:min(3,g.score+1),cue:cuePosition(),cueLeft:g.span-g.elapsed,reasonForMiss:g.error}}
+ const currentRound=()=>min(2,max(0,g.score-(g.phase==='safe'?1:0)));
+ const stunt=()=>g.tricks[currentRound()];
+ function describe(){return {phase:g.phase,round:currentRound()+1,stunt:names[stunt()],cue:cuePosition(),cueLeft:g.span-g.elapsed,reasonForMiss:g.error}}
  // Sally's upper body uses the original 1320 by 2868 illustration's
  // coordinates. The head turns around the neck and the sleeves move with
  // the shoulders. There is no facial artwork in this stage.
@@ -4122,9 +4459,142 @@ const showdown=(()=>{
     c.restore();
   })
  }
+ // Stage the three bits in the upper comic panel. The clock starts on
+ // "catch" and continues through the press, even for a very quick tap.
+ function perform(cut){
+   const kind=stunt(), ph=g.phase, waiting=ph==='wait', won=ph==='safe', missed=ph==='slip';
+   const dt=g.elapsed, t=g.gagStart==null?dt:max(0,g.t-g.gagStart);
+   const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
+   const rise=(a,b)=>smooth((t-a)/(b-a));
+   const zoom=min(1.09,(cut-130)/220);
+   const midY=(132+cut+2)/2;
+   function dog(x,y,size,rig){
+     drawDog(c,x,y,size,'idle',t*7,1,false,false,rig)
+   }
+   function mark(x,y,rot,s=1){
+     transform(x,y,rot,s,()=>{
+       path('M-3 -9L-11 -24 M5 -10L9 -31 M13 -5L24 -15',null,K,4);
+       path('M-4 -13L-9 -23 M6 -13L8 -28 M16 -8L23 -14',null,W,1.7)
+     })
+   }
+   function crown(x,y,rot,s){
+     transform(x,y,rot,s,()=>{
+       path('M-23 2L-29 -31L-10 -18L0 -40L11 -18L28 -31L22 2Z',Y,K,3);
+       rect(-24,-5,48,9,Y,3,K,3);heart(0,-13,5,P);
+       for(const [a,b] of [[-29,-31],[0,-40],[28,-31]])dot(a,b,3,Y,K,2)
+     })
+   }
+   function ground(x,r){
+     oval(x,97,r,6,'#16131944');
+     line(x-r-10,98,x+r+10,98,K,2.5)
+   }
+   transform(135,midY,0,zoom,()=>{
+     if(waiting||won||missed){
+       const u=clamp(dt/g.span,0,1), wind=waiting?smooth((u-.68)/.32):0;
+       const bounce=won?abs(sin(PI*u*2))*(1-u):0;
+       const twitch=missed?sin(24*dt):sin(5*time);
+       const h=won?285:missed?302:258;
+       const rig={head:.06+.072*twitch+.22*wind,ear:-.1-.38*bounce,
+         squint:missed||wind>.82,dizzy:won,grin:missed,arms:missed?[1.7,-1.73]:[.27,-.11]};
+       dog(-5+4*twitch,111+h*.33+19*wind-14*bounce+6*abs(twitch),h,rig);
+       if(won){
+         for(let i=0;i<3;i++){
+           const a=tau*i/3+dt*6;
+           star(-20+70*cos(a),-84+9*sin(a),9,Y,a,K,2)
+         }
+       }else if(missed)mark(76,-48,.52);
+       return
+     }
+     const go=rise(0,.16), release=ph==='letgo'?smooth(dt/.17):0;
+     const stretch=ph==='hold'?smooth(dt/.14):ph==='letgo'?1-release:0;
+     if(kind>=7)return duelSurprises(kind,t,release,stretch,dog,ground,mark);
+     if(kind>=5)return duelCircus(kind,t,release,stretch,dog,ground,mark);
+     if(kind>=3)return duelFollies(kind,t,release,stretch,dog,ground,mark);
+     if(kind===0){
+       // A solemn face breaks into a tongue wag. His moustache spins
+       // around its knot, then springs to a crooked stop on release.
+       const reel=q=>q<.26?1.38*q*q/.52:1.38*(q-.13);
+       const turns=reel(ph==='letgo'?max(0,t-dt):t);
+       const angle=lerp(turns*tau,round(turns)*tau-.47,release);
+       const wobble=sin(t*17), shake=sin(t*10);
+       const rig={
+         head:.06+.088*shake-.20*release,lean:.02*wobble,
+         squint:sin(t*11)>.12||release>.2,grin:true,
+         tongue:(.91+.17*sin(t*18))*rise(.05,.17),tongueAngle:.29+.41*sin(t*14),
+         ear:-.26-.29*sin(t*15-.47),arms:[1.65-.3*wobble,-1.72+.4*shake],
+         prop(){
+           drawWhiskers(c,239,291,141*go,angle,t*2);
+           if(t>.18&&release<.65){
+             for(let i=0;i<2;i++){
+               const a=angle+PI*i+.65;
+               c.beginPath();c.arc(239,291,152,a,a+.83);paint(null,K,7);
+               c.beginPath();c.arc(239,291,168,a+.37,a+.9);paint(null,K,4)
+             }
+           }
+         }
+       };
+       const size=252+21*go+11*stretch;
+       dog(2+3*shake,185+6*wobble+3*stretch,size,rig);
+       if(t>.11)mark(87,-40,.86,.9+.1*wobble)
+     }else if(kind===1){
+       // Feet stay planted while the hips and shoulders move in opposition.
+       const a=t*12.7, swing=sin(a), knee=sin(a*2-.4), thrust=go*(1-.6*release);
+       const hip=109*swing*thrust;
+       const rig={
+         hipX:hip,hipY:24+22*knee,lean:-.245*swing*thrust,
+         head:.21+.28*sin(a-.9)*thrust-.43*release,
+         arms:[1.56+.77*sin(a-.34),-1.56+.77*sin(a-.34)],
+         feet:[{x:313,angle:-.09-.18*max(0,swing)},{x:600,angle:.06+.18*max(0,-swing)}],
+         knee:39+36*knee,tail:-.68+.84*sin(a*2-.73),ear:-.38+.35*cos(a-.5),
+         covered:release<.75,grin:true,prop(){
+           transform(376,182+14*sin(a-.8)+98*release,-.09+.09*swing,3.75,()=>{
+             shades(0,0,1);
+             if(cos(a)>.5)diamond(25,-7,6*cos(a),W,.21)
+           })
+         }
+       };
+       ground(-8,70);
+       dog(0,96,185,rig);
+       for(const side of [-1,1]){
+         transform(side*105,-51+13*sin(a*.5+side),.28*side,1.3,()=>icon('music',0,0,K));
+         transform(-10+side*47-hip*.20,60+5*knee,0,1,()=>{
+           c.scale(side,1);
+           path('M-1 -12Q9 -2 2 10 M6 -17Q21 -2 9 14',null,K,2.8)
+         })
+       }
+     }else{
+       // A somersault lands on his head. The crown flies off on its
+       // own arc while the two feet pedal out of phase above him.
+       const flip=rise(.035,.38), pedal=t*15.6;
+       const wobble=sin(pedal-.4)*flip;
+       const rig={
+         arms:[1.42+.59*sin(pedal),-1.44+.59*sin(pedal)],
+         feet:[-1,1].map(s=>({x:445+s*(108+55*flip*cos(pedal)),y:806+flip*(71*s*sin(pedal)-33),
+             angle:s*.13+flip*(s*.31+.52*cos(pedal))})),
+         knee:63,tail:-.17+.52*cos(pedal),ear:-.3-.38*sin(pedal-.85),
+         dizzy:flip>.7,grin:true,tongue:.82*flip,tongueAngle:.69+.24*wobble
+       };
+       const x=-14+6*wobble, size=160+18*flip-15*sin(PI*flip);
+       const hop=sin(PI*flip);
+       ground(-4,74);
+       transform(x,96-size*.5-26*hop+3.5*flip-2.5*wobble,-PI*flip+.09*wobble,1,()=>{
+         dog(0,size*.5,size,rig)
+       });
+       const toss=rise(.045,.61);
+       crown(lerp(-36,82,toss),lerp(-59,91,toss)-58*sin(PI*toss)-12*abs(sin(PI*clamp((t-.61)/.24,0,1))),-.12+tau*toss+.28*toss,.87);
+       if(flip>.96){
+         for(let j=0;j<2;j++){
+           const a=j*PI+t*5;
+           star(x+(j?1:-1)*(88+6*cos(a)),26+15*sin(a),9+2*sin(a),Y,a,K,2.2);
+         }
+         mark(-82,-44,-.92,.88);
+       }
+     }
+   })
+ }
  function draw(){
    const ph=g.phase,u=clamp(g.elapsed/g.span,0,1),dt=g.elapsed,hold=ph==='hold',oops=ph==='slip',action=ph==='catch',free=ph==='letgo';
-   const roundNow=min(g.score,2),beat=sin(7*time);
+   const roundNow=currentRound(),beat=sin(7*time);
    const h=H-237,y0=126,cut=y0+h*.38,ground=H-111,sz=min(1.1,h/510);
    const col=free?M:hold?Y:action||oops?P:ph==='safe'?M:'#ff9a3a';
    rect(0,y0,402,h,K);
@@ -4136,14 +4606,7 @@ const showdown=(()=>{
     const a=i*tau/28+.055*time;
     poly([126,cut-67,126+404*cos(a),cut-67+404*sin(a),126+404*cos(a+.064),cut-67+404*sin(a+.064)],'#ffffff55')
    }
-   const zoom=ph==='wait'?u*.15:ph==='catch'?.15+.85*min(1,dt*5):ph==='safe'?0:1;
-   const d=(g.style+roundNow)%3;
-   const size=(208+zoom*(48+23*roundNow))*sz;
-   const crownSpace=d===2?zoom*min(41,max(0,size*.48-h*.19+7)):0;
-   transform(128+sin(time*4)*12,cut-h*.16+sin(time*8)*6+crownSpace,(d===1?-.21:.17)*zoom+.09*beat,1,()=>{
-     if(zoom>.46)costumed(0,size*.734,size,d,'idle');
-     else drawDog(c,0,size*.734,size,'idle',time*3,1)
-   });
+   perform(cut);
    transform(317,cut-h*.203,-.108,1,()=>{
     latin('ROUND',0,-18,20,K);text('0'+(roundNow+1),0,15,50,K,900,'center',cond,2,K)
    });c.restore();
