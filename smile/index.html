@@ -4018,6 +4018,8 @@ const duetStage=(()=>{
 
 // One continuous duel. Each cue has a variable lead-in, a hold, and a release.
 const showdown=(()=>{
+ // Keep the cue above the thumb so the countdown is visible during a hold.
+ const cuePosition=()=>({x:306,y:126+(H-237)*.684,fingerY:H-191+clamp((755-H)*.16,0,12)});
  const clock=(phase,span)=>{g.phase=phase;g.span=span;g.elapsed=0};
  function ready(){clock('wait',rnd(.83,1.51)+.11*g.score)}
  function init(){g.error='';g.style=floor(rnd(0,3));ready()}
@@ -4032,7 +4034,8 @@ const showdown=(()=>{
  function release(){
   if(g.phase==='hold'){slip('放早咗！');return}
   if(g.phase!=='letgo')return;
-  g.score++;clock('safe',.88);collect(142,H*.44);
+  g.score++;clock('safe',.88);
+  const cue=cuePosition();collect(cue.x, cue.y-41);
   if(g.score>=3)complete()
  }
  function cancel(){if(g.phase==='hold'||g.phase==='letgo')ready()}
@@ -4047,7 +4050,7 @@ const showdown=(()=>{
    default:ready()
   }
  }
- function describe(){return {phase:g.phase,round:min(3,g.score+1),cueLeft:g.span-g.elapsed,reasonForMiss:g.error}}
+ function describe(){return {phase:g.phase,round:min(3,g.score+1),cue:cuePosition(),cueLeft:g.span-g.elapsed,reasonForMiss:g.error}}
  // Sally's upper body uses the original 1320 by 2868 illustration's
  // coordinates. The head turns around the neck and the sleeves move with
  // the shoulders. There is no facial artwork in this stage.
@@ -4146,24 +4149,25 @@ const showdown=(()=>{
    });c.restore();
    c.save();
    poly([0,cut+21,402,cut-10,402,ground,0,ground],D);c.clip();
-   dot(285,cut+h*.33,151*sz,'#6861da');halftone(1,cut+35,122,'#6652c5',7);
+   const cue=cuePosition(),sallyX=116;
+   dot(sallyX,cut+h*.33,151*sz,'#6861da');halftone(401,cut+35,122,'#6652c5',7);
    city.skyline(c,0,ground+2,402,115,'#282060',1);
-   city.wheel(c,60,ground-51,62,K,time*.22);
+   alpha(.55,()=>city.wheel(c,366,ground-47,62,K,time*.22));
    sparkles(0,cut+25,402,ground-cut-40,19,W,.93);
    const effort=hold?min(1,dt*7):free?max(0,1-dt*6):0;
    const recoil=ph==='safe'?sin(PI*u):oops?abs(sin(PI*u*3))*(1-u):0;
-   const scale=min(.235,h*.000378);
+   const scale=min(.227,h*.000378);
    const bob=action?5*sin(u*PI):hold?4*u:0;
-   const lean=-.066-(action?.068*u:0)+.13*effort-.11*recoil;
-   sally(284+shake-4*effort,cut+13+1.8*beat+bob-6*recoil,scale,lean,effort);
+   const lean=.066+(action?.068*u:0)-.13*effort+.11*recoil;
+   sally(sallyX+shake+4*effort,cut+27+1.8*beat+bob-6*recoil,scale,lean,effort);
    if(hold){
      const lift=clamp(dt*8,0,1);
-     for(const side of [-1,1])transform(174+side*7,ground-h*.12+side*6+shake,.21*side,lift,()=>{
+     for(const side of [-1,1])transform(228+side*7,ground-h*.12+side*6+shake,.21*side,lift,()=>{
        path('M-2 12Q-6 3 -2 -1Q3 -5 -1 -11',null,W,2.7)
      });
    }
    const label=({wait:'等陣',catch:'忍住！',hold:'撳實！',letgo:'放手！',safe:'忍到！',slip:g.error})[ph];
-   transform(96,cut+h*.304,-.074+.015*beat,.922+(action||free?.04*sin(16*min(dt,.2)):0),()=>{
+   transform(cue.x,cue.y,-.074+.015*beat,.922+(action||free?.04*sin(16*min(dt,.2)):0),()=>{
      const contrast=col===P?W:K;
      rect(-86,-47,172,99,K,21);rect(-86,-52,172,98,col,21,K,5);
      bold(label,0,-12,oops?26:36,contrast,154);
@@ -4172,9 +4176,9 @@ const showdown=(()=>{
      }else latin(ph==='wait'?'WAIT':oops?'RETRY':'SAFE',0,22,16,contrast);
    });
    if(action||hold||free){
-     let y=ground-55+3*beat;
-     if(free){for(let x of [78,119]){line(x,y+8,x,y-23,W,5);poly([x-12,y-21,x,y-38,x+12,y-21],W)}}
-     else fingerCue(100,y-25,time,.97)
+     const y=cue.fingerY+3*beat;
+     if(free){for(const x of [cue.x-20,cue.x+20]){line(x,y+33,x,y+2,W,5);poly([x-12,y+4,x,y-13,x+12,y+4],W)}}
+     else fingerCue(cue.x,y,time,.97)
    }
    c.restore()
  }
@@ -4193,11 +4197,12 @@ const showdown=(()=>{
     });return
   }
   const u=time%2.8;
-   dot(-68,-36,79,P,K,4);costumed(-76,63,156,0);
-   clipped(-12,-122,171,246,73,()=>sally(70,-109,.15,u>.9&&u<2?.06:-.11,u>.9&&u<2?1:0));
+   dot(68,-36,79,P,K,4);
+   c.save();c.scale(-1,1);costumed(-76,63,156,0);c.restore();
+   clipped(-159,-122,171,246,73,()=>sally(-70,-109,.15,u>.9&&u<2?-.06:.11,u>.9&&u<2?1:0));
    const release=u>2;
-   transform(-54,67,-.12,1,()=>{rect(-70,-28,140,58,release?M:Y,24,K,4);bold(release?'放手！':'忍住！',0,0,28,K)});
-   if(!won)fingerCue(-17,73-(release?60:0),u)
+   transform(63,67,-.12,1,()=>{rect(-70,-28,140,58,release?M:Y,24,K,4);bold(release?'放手！':'忍住！',0,0,28,K)});
+   fingerCue(104,73-(release?60:0),u)
  }
  return {init,update,press,release,cancel,draw,card,describe,sally}
 })();
