@@ -224,7 +224,7 @@ canvas{display:block;touch-action:none;cursor:pointer;outline:none}
     start();
     if (turnaround.includes(room)) sfx(room);
   }
-  const delays = { tap:.036, collect:.045, bad:.14, jump:.09, wipe:.095, pop:.034,
+  const delays = { tap:.036, collect:.045, bad:.14, jump:.09, snag:.24, wipe:.095, pop:.034,
     breath:.42, trace:.069, tick:.074, win:.75, fail:.75, end:1.3 };
   const scale = [60, 62, 64, 67, 69, 72, 74, 76, 79];
   function sfx(name, param) {
@@ -250,6 +250,12 @@ canvas{display:block;touch-action:none;cursor:pointer;outline:none}
       case 'jump':
         tone(0, 57, .207, .172, 'keys', 81);
         tone(.055, 73, .134, .049, null, 86);
+        break;
+      case 'snag':
+        hit(fx, 'brush', t, .28, 1.4);
+        tone(0, 78, .14, .16, 'twang', 52);
+        tone(.13, 54, .15, .18, 'reed', 66);
+        tone(.28, 62, .19, .12, 'twang', 47);
         break;
       case 'breath':
         hit(fx, 'brush', t, .33, .41);
@@ -1597,7 +1603,7 @@ let H=800,mode='title',back='title',index=0,age=0,time=0,g={},timer=0,stars=0,bu
 music.setEnabled(prefs.sound);
 const levels=[
  {name:'車窗有嘢睇',verb:'捽',hue:O,tag:'TRAM',seconds:11,lines:['Sally 同 Snoopy 嘅約會，由叮叮開始。','Sally 話：「邊個先笑就請食雪糕！」'],how:'用手指來回捽走窗上嘅霧氣',prompt:'捽走八成霧氣',win:'「Snoopy，你幾時生咗兩撇鬚㗎？」',tip:'打橫來回捽，角落都要捽到。'},
- {name:'狗仔跑酷',verb:'跳',hue:Y,tag:'RUN',seconds:14,lines:['Snoopy 掛住扮鬼臉，架電車開咗！','Sally 喺窗口揮手：「快啲追上嚟呀！」'],how:'撳一下跳起，避開五個路障',prompt:'見到路障就撳一下跳起',win:'「咁快追到？你對耳識飛㗎？」',tip:'路障去到地下嘅三角記號就跳。'},
+ {name:'狗仔跑酷',verb:'跳',hue:Y,tag:'RUN',seconds:14,lines:['Snoopy 掛住扮鬼臉，架電車開咗！','Sally 喺窗口揮手：「小心啲晾衫繩呀！」'],how:'撳一下跳過雪糕筒，見到晾衫繩就唔好撳',prompt:'雪糕筒要跳，晾衫繩唔好跳',win:'「咁快追到？你對耳識飛㗎？」',tip:'雪糕筒到三角記號就撳，晾衫繩就直接跑過。'},
  {name:'雪糕疊羅漢',verb:'接',hue:M,tag:'SCOOP',seconds:19,lines:['落咗車，Snoopy 帶 Sally 去整雪糕。','「一球就夠喇……喂，點解有辣椒嘅？」'],how:'左右拖甜筒，接五球雪糕，避開辣椒',prompt:'左右拖住接雪糕，避開辣椒',win:'「五球？你想我食到聽日呀？」',tip:'邊度都可以左右拖，接到辣椒會跌一球。'},
  {name:'偷影三連拍',verb:'影',hue:'#ff819f',tag:'SNAP',seconds:25,lines:['Sally 拎起相機：「Snoopy，望呢邊！」','鏡頭入面咁多造型，邊隻先係佢？'],how:'影齊三張黑頸圈 Snoopy，咩動作都得',prompt:'認準原裝 Snoopy，影齊三張相',win:'「三張都咁得意！不過仲有張秘密相……」',tip:'認住黑頸圈，跑緊跳緊都得，冇就等下一輪。'},
  {name:'星光小輪',verb:'舵',hue:'#ff9e55',tag:'FERRY',seconds:20,lines:['影完相，兩個趕上日落前最後一班船。','Sally 望住船長帽：「你識揸船㗎咩？」'],how:'左右拖隻船，穿過五對發光浮標',prompt:'左右拖船，對準兩個浮標中間',win:'「船長，轉個頭望吓天上面！」',tip:'睇住海面嘅星星，提早移過去。'},
@@ -1991,7 +1997,7 @@ function initStage(){
    g.cleared=0;g.samples=[];g.marks=[];g.lastSfx=-1;g.last=null;
    for(let x=7;x<338;x+=13)for(let y=7;y<fogHeight();y+=13)g.samples.push({x:x+32,y:y/fogHeight(),erased:false});
    buildFog();break;
- case 1:g.y=0;g.v=0;g.buffer=0;g.obstacles=[1.88,3.85,5.64,7.41,9.03].map((t,i)=>({x:90+t*(188+8*i),speed:188+8*i,passed:false,h:[38,44,40,51,45][i]}));break;
+ case 1:runner.init();break;
  case 2:g.x=201;g.lastX=201;g.items=[];g.stack=[];g.spawn=0;g.drop=0;g.pop=0;break;
  case 3:g.deck=lineups();g.poses=poseSchedule(g.deck);g.photos=[];g.pick=-1;g.round=-1;g.captured=-1;g.shot=0;g.cool=0;g.ready=false;break;
  default:chapter().init();break;
@@ -2041,11 +2047,10 @@ function wipe(x,y,a,b){
  if(g.t-g.lastSfx>.127&&hypot(vx,vy)>1){g.lastSfx=g.t;music.sfx('wipe')}
  if(!startJoke()&&count()>=80)complete()
 }
-function jump(){if(g.y<=.2){let ob=g.obstacles.find(o=>!o.passed);if(ob&&abs(ob.x-167)>28)g.miss++;g.v=531;g.y=.3;g.buffer=0;music.sfx('jump');burst(78,road(),5,'star',.36)}else if(g.v<0)g.buffer=.12}
 function chapter(){return [ferryStage,bloomStage,duetStage,showdown][index-4]}
 function press(x,y){
  if(mode!=='play'||g.pranks.active)return;
- if(index===0)wipe(x,y,x,y);if(index===1)jump();if(index===2)g.x=clamp(x,38,364);if(index===3&&((y>H*.405-118&&y<H*.405+119)||(y>H-118&&y<H-29)))cameraTake(round((x-80)/121));if(index>=4)chapter().press(x,y)
+ if(index===0)wipe(x,y,x,y);if(index===1)runner.jump();if(index===2)g.x=clamp(x,38,364);if(index===3&&((y>H*.405-118&&y<H*.405+119)||(y>H-118&&y<H-29)))cameraTake(round((x-80)/121));if(index>=4)chapter().press(x,y)
 }
 function drag(x,y,a,b){if(mode!=='play'||g.pranks.active)return;if(index===0)wipe(x,y,a,b);if(index===2)g.x=clamp(x,38,364);if(index>=4)chapter().drag?.(x,y,a,b)}
 function message(s){g.msg=s;g.msgTime=.74}
@@ -2066,14 +2071,7 @@ function updateStage(dt){
  if(g.pranks.active){playJoke(dt);return}
  let prev=timer;g.t+=dt;timer=max(0,L().seconds-g.t);g.msgTime-=dt;
  if(ceil(prev)!==ceil(timer)&&timer<3&&timer>0)music.sfx('tick');
- if(index===1){
-   g.v-=1330*dt;g.y=max(0,g.y+g.v*dt);if(g.y===0){g.v=0;if(g.buffer>0)jump()}g.buffer-=dt;
-   for(const ob of g.obstacles){
-    ob.x-=dt*ob.speed;
-    if(!ob.passed&&abs(ob.x-90)<26&&g.y<ob.h*.74){lose('撞到路障喇！');return}
-    if(!ob.passed&&ob.x<62){ob.passed=true;g.score++;collect(92,road()-68);if(g.score===5){complete();return}}
-   }
- }
+ if(index===1)runner.update(dt);
  if(index===2){
    g.pop=max(0,g.pop-dt*4);g.lastX+=(g.x-g.lastX)*(1-Math.exp(-11*dt));
    if(g.t>=g.drop&&g.spawn<sequence.length){
@@ -2114,7 +2112,7 @@ function describe(){
  if(!['play','win','fail','intro','pause'].includes(mode))return {};
  let state={pranks:{planned:g.pranks.planned,done:g.pranks.done,active:g.pranks.active,elapsed:g.pranks.elapsed},goal:goal(),progress:count(),time:g.t,reason:g.reason,tip:L().tip};
  if(index===0)Object.assign(state,{fog:{x:32,y:fogTop,width:338,height:fogHeight(),density:g.thick?'opaque':'normal'},percent:count()});
- if(index===1)Object.assign(state,{dog:{x:90,y:road()-g.y,vy:-g.v,canJump:g.y<=.2},obstacles:g.obstacles.filter(ob=>ob.x>-35&&!ob.passed)});
+ if(index===1)Object.assign(state,runner.describe());
  if(index===2)Object.assign(state,{items:g.items.filter(it=>!it.checked),cone:{x:g.x,y:coneY(),targetY:coneY()-17-g.stack.length*29},stack:g.stack});
  if(index===3){let row=g.deck[g.round];Object.assign(state,{ready:g.ready,round:g.round,subjects:row?.map((d,i)=>({x:slotX(i),y:H-76,who:decoyNames[d]||original,target:d===-1})),lockout:max(0,g.cool),photos:g.photos.length,wrong:g.miss,pose:g.poses[g.round],savedPoses:g.photos.map(x=>x.pose)})}
  if(index>=4)Object.assign(state,chapter().describe(),{misses:g.miss});
@@ -2175,26 +2173,23 @@ function runScene(){
    transform(123,u,-.045,1,()=>{
     oval(-2,1,100,min(47,ph*.32),K);oval(-2,0,97,min(44,ph*.32-3),W);
     poly([85,-12,112,-3,85,8],W);
-    bold(['Snoopy，快啲！','仲差四個！','跑快兩步！','我就嚟忍唔住喇！','最後一跳！','追到喇！'][g.score],-2,1,17,K,164)
+    bold(runner.remark(),-2,1,17,K,164)
    });
    c.restore();
  }
  
  dot(290,base-222,81,W);sparkles(29,H>733?H-455:169,363,H>733?142:H-404,10,W,1.5);
  city.skyline(c,0,base-40,402,153,'#f6a524',offset);
- city.wheel(c,((74-offset*1.33+990)%580)-85,base-130,78,K,time*.22);
- line(0,base-152,402,base-152,K,2);
- for(let k=0;k<3;k++){let x=k*203-((g.t*91)%203);rect(x,base-186,5,172,K);line(x,base-169,x+44,base-169,K,3);rect(x+26,base-168,19,6,K,2)}
+ // Keep the distant spokes and trolley wire behind the black clothesline.
+ const distant='#df861d';
+ city.wheel(c,((74-offset*1.33+990)%580)-85,base-130,78,distant,time*.22);
+ line(0,base-152,402,base-152,distant,2);
+ for(let k=0;k<3;k++){let x=k*203-((g.t*91)%203);rect(x,base-186,5,172,distant);line(x,base-169,x+44,base-169,distant,3);rect(x+26,base-168,19,6,distant,2)}
  city.tram(c,329+sin(g.t*2)*14-(mode==='win'?min(40,age*50):0),base-39,170,O);
  rect(0,base-36,402,36,'#ffbe48');rect(0,base-40,402,4,K);
  rect(0,base,402,75,K);
  for(let k=0;k<9;k++)rect(k*68-(g.t*197%68),base+22,41,5,W);
- poly([155,base+8,178,base+8,166.5,base+21],P);poly([155,base+48,178,base+48,166.5,base+35],P);
- if(g.score===0&&g.y===0&&mode==='play'){latin('JUMP!',166,base+61,14,Y)}
- for(let ob of g.obstacles)if(ob.x<434&&ob.x>-33)obstacle(ob.x,base,ob.h);
- oval(g.pranks.active?78+sin(g.pranks.elapsed*2.1)*82:90,base,35-g.y*.15,5,K);
- if(!g.pranks.active)drawDog(c,90,base-g.y,93,mode==='win'?'cheer':g.y>0?'jump':'run',time*15,1);
- speed(19,base-45-g.y,25,K)
+ runner.draw(base);
 }
 function scoop(x,y,idx,k=1){
  let color=['#ff8eb4','#fff5cc','#82dbbe','#bc91ef','#ffb434','#e4936e'][idx];
@@ -2252,7 +2247,8 @@ function vignette(i,cy,size,won=false){
   }else if(i===1){
     city.skyline(c,-201,86,402,83,O,34);rect(-201,84,402,9,K);obstacle(38,84,66);
     drawDog(c,-26,25-19*abs(sin(time*3)),175,'jump',time*6,1);speed(-139,0,40,K);
-    diamond(98,-40,20,W);heart(67,-77,21,P,.15,K,2.8)
+    if(won){diamond(98,-40,20,W);heart(67,-77,21,P,.15,K,2.8)}
+    else runner.sample(94,-98);
   }else if(i===2){
     let y=47;drawDog(c,-56,115,182,'cheer',time*4,1);
     transform(-69,-61,-.2,1,()=>{path('M-30 14L-35 -3C-65 -8 -57 -47 -23 -40C-15 -70 25 -66 25 -42C62 -52 64 -4 35 -4L29 14Z',W,K,3.8);line(-23,3,22,3,K,3)});
@@ -2331,7 +2327,7 @@ function result(){
  });
  poly([0,y+6,402,y-7,402,H+320,0,H+320],K);
  bold(win?(index===LAST?'忍得住！':'過關！'):'差少少！',201,y+46,34,win?Y:W);
- text(win?l.win:l.tip,201,y+93,17,W,650,'center',zh,0,W,366);
+ text(win?(index===1&&g.laundry.hits?'「你頂花帽呢？我仲想影相㗎！」':l.win):l.tip,201,y+93,17,W,650,'center',zh,0,W,366);
  if(win)pill(index===LAST?'finish':'next',index===LAST?'揭曉秘密相':'下一關',201,y+158,256,()=>index===LAST?go('end'):intro(index+1));
  else pill('retry','再試一次',201,y+158,256,()=>start(),'again');
  if(win){if(index===3)link('album','睇相簿',120,y+233,()=>albumFrom('win'),'grid',W,144);else link('again','再玩呢關',120,y+233,()=>start(),'again',W,144);link('menu','選擇關卡',284,y+233,()=>go('menu'),'grid',W,144)}
@@ -2371,6 +2367,199 @@ function ending(){
  pill('replay','再玩一次',201,H-90,248,()=>intro(0),'again',Y);
  link('title','返回主畫面',201,H-30,()=>go('title'),'home',W)
 }
+
+// The runner uses the stage clock so the clothes, the dog and the collision
+// window freeze together during a pause or butterfly interruption.
+const runner=(()=>{
+ const marker=167, groundX=90, ropeHeight=182, drop=50, release=.83;
+ const next=()=>g.obstacles.find(o=>!o.passed);
+ const sinceHit=()=>g.t-g.laundry.at;
+ function init(){
+   g.y=g.v=g.buffer=0;
+   g.laundry={passed:0,hits:0,at:-10,safeAt:-10,colour:P};
+   // One clothesline in each half. Keep a cone first and last, and leave
+   // more than a full leap between encounters even with a butterfly boost.
+   const slots=[1+floor(Math.random()*2),3+floor(Math.random()*2)];
+   g.obstacles=[];
+   function add(kind,h,colour){
+     const i=g.obstacles.length;
+     const when=[1.88,3.7,5.46,7.15,8.84,10.47,12.08][i], speed=188+6*i;
+     g.obstacles.push({kind,x:groundX+when*speed,speed,h,passed:false,colour})
+   }
+   [38,44,40,51,45].forEach((h,i)=>{
+     add('cone',h);
+     if(slots.includes(i+1))add('laundry',ropeHeight-drop,i<2?P:'#1877da')
+   })
+ }
+ function boost(){
+   const ob=next();
+   if(ob)ob.speed*=1.18
+ }
+ function jump(){
+   if(g.y>.2){if(g.v<0)g.buffer=.12;return}
+   const ob=next();
+   if(ob?.kind==='cone'&&abs(ob.x-marker)>28)g.miss++;
+   g.v=531;g.y=.3;g.buffer=0;
+   music.sfx('jump');burst(78,road(),5,'star',.36)
+ }
+ function update(dt){
+   g.v-=1330*dt;g.y=max(0,g.y+g.v*dt);
+   if(g.y===0){g.v=0;if(g.buffer>0)jump()}
+   g.buffer-=dt;
+   const wash=g.laundry;
+   if(sinceHit()>=release&&sinceHit()-dt<release)music.sfx('pop');
+   for(const ob of g.obstacles){
+     ob.x-=ob.speed*dt;
+     if(ob.passed)continue;
+     if(ob.kind==='laundry'){
+       // The skull is about 93 points above the paws. Only the dangling
+       // shorts can catch him, not the high wire or the little socks.
+       if(!ob.caught&&abs(ob.x-86)<30&&g.y+93>ob.h){
+         ob.caught=true;wash.hits++;wash.at=g.t;wash.colour=ob.colour;
+         g.miss++;music.sfx('snag');
+         burst(93,road()-g.y-80,10,'star',.65)
+       }
+       if(ob.x<54){
+         ob.passed=true;wash.passed++;
+         if(!ob.caught){
+           wash.safeAt=g.t;music.sfx('pop');burst(60,road()-55,5,'star',.40)
+         }
+       }
+     }else{
+       if(abs(ob.x-groundX)<26&&g.y<ob.h*.74){lose('撞到雪糕筒喇！');return}
+       if(ob.x<62){
+         ob.passed=true;g.score++;collect(92,road()-68);
+         if(g.score===goal()){complete();return}
+       }
+     }
+   }
+ }
+ function describe(){
+   const wash=g.laundry;
+   return {dog:{x:groundX,y:road()-g.y,vy:-g.v,canJump:g.y<=.2&&!g.pranks.active},
+     obstacles:g.obstacles.filter(ob=>!ob.passed),jumpMarker:marker,misses:g.miss,
+     laundry:{passed:wash.passed,hits:wash.hits,wearing:sinceHit()<release}}
+ }
+ function remark(){
+   if(g.pranks.active)return '喂！架車喺呢邊呀！';
+   if(sinceHit()<1.08)return g.laundry.hits===1?'頂帽幾襯你喎！':'又換咗頂？';
+   if(g.t-g.laundry.safeAt<.73)return '好彩你夠矮！';
+   const ob=next();
+   if(ob?.kind==='laundry')return ob.x<227?'咪跳呀！':'小心頭頂呀！';
+   return ['Snoopy，快啲！','仲差四個！','跑快兩步！','我就嚟忍唔住喇！','最後一跳！','追到喇！'][g.score]
+ }
+ // Shared silhouette and print for the laundry, tutorial and hat.
+ function shorts(col){
+   path('M-26 3 L26 3 Q27 22 34 44 L6 50 L0 32 L-6 50 L-34 44 Q-28 22 -26 3Z',col,K,3.5);
+   path('M-32 39 L-8 45 M8 45 L32 39',null,W,2);
+   rect(-27,0,54,9,W,2,K,3);
+   for(let x=-20;x<=20;x+=5)line(x,3,x,6,K,1.15);
+   for(let [x,y,r] of [[-16,20,7],[13,30,8],[19,15,4.5],[-20,34,4.5],[0,16,4.3]])
+     daisy(x,y,r,x,W,Y);
+   path('M0 10 Q-6 13 -6 18 Q2 18 0 10 M0 10 Q7 12 7 16 Q3 19 0 10',null,K,1.7)
+ }
+ function peg(x,y,rot){
+   transform(x,y,rot,1,()=>{
+     rect(-3,-10,6,17,Y,1.6,K,2);dot(0,-2,1.6,K)
+   })
+ }
+ function sample(x,y){
+   transform(x,y,.08,1.17,()=>{
+     path('M-45 -6 Q0 5 45 -6',null,K,3);
+     transform(0,-1,sin(time*5)*.1,1,()=>shorts(P));
+     peg(-21,-.8,.19);peg(21,-.8,-.17)
+   })
+ }
+ function clothesline(ob,base){
+   const u=g.t*5.7, x=ob.x, y=base-ropeHeight, caught=ob.caught;
+   const sag=caught?sin(sinceHit()*27)*6*Math.exp(-sinceHit()*6)-6:0;
+   // Stay taut at both ends while the weighted centre dips.
+   transform(x,y+sag,0,1,()=>{
+     const rope='M-510 -86 Q-78 0 0 0 Q78 0 510 -86';
+     path(rope,null,W,5);path(rope,null,K,2.5);
+     for(const side of [-1,1]){
+       const sx=side*56;
+       transform(sx,-5,.20*sin(u+side*.56)+.16,side===1?.97:.83,()=>{
+         path('M-9 0 H9 V20 Q20 23 15 31 Q10 36 -3 30 Q-10 28 -9 21Z',W,K,2.7);
+         rect(-10,0,20,7,M,1,K,2.3);line(-6,12,6,12,ob.colour,3)
+       });
+       peg(sx,-5,side*.12)
+     }
+     const sway=.094*sin(u)+.043;
+     if(!caught)transform(0,-.5,sway,1,()=>shorts(ob.colour));
+     for(let side of [-1,1])peg(20*side,caught?0:20*side*sway,-side*.13)
+   })
+ }
+ function cue(ob,base){
+   const high=ob.kind==='laundry';
+   const close=abs(ob.x-marker)<=28;
+   if(high){
+     for(let x of [148,166,184])transform(x,base+25,0,1,()=>{
+       path('M-6 -10 L5 0 L-6 10',null,K,11);path('M-6 -10 L5 0 L-6 10',null,M,6)
+     })
+   }else{
+     for(let side of [-1,1]){
+       const y=base+25+side*19;
+       poly([marker-11,y,marker+11,y,marker,y-side*13],close?Y:P)
+     }
+   }
+   if(ob.x<123||ob.x>416||g.pranks.active||mode!=='play')return;
+   const ready=!high&&ob.x>marker+39;
+   const x=min(ob.x,343), y=base-244, w=high?100:85;
+   transform(x,y,0,!high&&close?1.10:1,()=>{
+     rect(-w/2,-18,w,36,K,18,W,2.7);
+     const colour=high?M:ready?W:Y;
+     poly([-7,16,7,16,0,26],K);
+     transform(-w*.5+21,0,high?PI/2:0,1,()=>path('M-7 -1L0 -8L7 -1M0 -7V8',null,colour,3.5));
+     bold(high?'唔好跳':ready?'準備':'跳！',12,1,18,colour)
+   })
+ }
+ function action(){
+   const t=sinceHit();
+   if(t<release){
+     // A quick tumble onto the crown, two shakes, then a flick of the ear.
+     const flip=clamp(t/.19,0,1), shake=sin(t*34)*clamp((t-.27)*5,0,1);
+     const lift=clamp((t-.7)/.13,0,1);
+     return {dizzy:true,head:.05+.24*shake+.16*lift,lean:.08*shake,
+       arms:[1.95+.38*sin(t*26),-1.97+.34*cos(t*25)],ear:-.66+.57*shake,
+       prop:()=>transform(487-(1-flip)*320,156-(104-g.y)*9.625*(1-flip)-140*sin(flip*PI)-95*lift,
+         PI*flip+.06*shake,9.25,()=>shorts(g.laundry.colour))}
+   }
+   const line=g.obstacles.find(o=>o.kind==='laundry'&&!o.caught&&abs(o.x-groundX)<100);
+   if(!line||g.y>0)return;
+   const duck=.5+.5*cos(PI*(line.x-groundX)/100);
+   return {squint:duck>.42,lean:-.185-.54*duck,head:.07+.42*duck,
+     hipY:-8-13*cos(g.t*30)+51*duck,ear:-.55-.62*duck,tongue:.75*duck}
+ }
+ function draw(base){
+   const ob=next(), hit=sinceHit();
+   for(const item of g.obstacles){
+     if(item.kind==='laundry'){
+       if(item.x>-96&&item.x<494){
+         const fade=clamp(min((494-item.x)/65,(item.x+96)/80),0,1);
+         alpha(fade,()=>clothesline(item,base))
+       }
+     }else if(item.x<434&&item.x>-33)obstacle(item.x,base,item.h)
+   }
+   if(ob)cue(ob,base);
+   oval(g.pranks.active?78+sin(g.pranks.elapsed*2.1)*82:90,base,35-g.y*.15,5,K);
+   if(!g.pranks.active){
+     drawDog(c,groundX,base-g.y,93,mode==='win'?'cheer':g.y>0?'jump':'run',g.t*15,1,false,false,action());
+     speed(18,base-45-g.y,24,K)
+   }
+   if(hit<release){
+     const x=groundX+80,y=base-g.y-143;
+     transform(x,y,.15+.14*sin(hit*17),1,()=>{
+       poly([-21,-3,-33,-22,-9,-18,-2,-31,10,-18,31,-21,23,0,32,17,10,15,2,28,-8,15,-31,19],P,K,2.8);
+       latin('?!',0,-1,26,W)
+     })
+   }else if(hit<release+.44){
+     const a=(hit-release)/.44;
+     transform(90-147*a,base-90-75*4*a*(1-a)+20*a*a,PI+5*a,.97-.25*a,()=>shorts(g.laundry.colour))
+   }
+ }
+ return {init,jump,boost,update,describe,draw,remark,sample}
+})();
 
 // Three simultaneous shutter positions. Only the original black-collar pose scores.
 const framePeriod=1.52;
@@ -2600,8 +2789,8 @@ function playJoke(dt){
   if(index===0){
    burst(p.x,fogTop+p.y*fogHeight(),8,'star',.4)
   }else if(index===1){
-   // Chasing a butterfly increases the approach speed for the next cone.
-   const ob=g.obstacles[g.score];if(ob)ob.speed*=1.18;
+   // Overhead lines don't increment the cone score.
+   runner.boost();
   }else if(index===2){g.stack.pop();burst(p.x,p.y,8,'star',.62)}
   else if(index>=4)burst(201,H*.45,12,'star')
  }
